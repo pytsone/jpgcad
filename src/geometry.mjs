@@ -177,7 +177,12 @@ function perpendicularDistance(point, start, end) {
 }
 
 function dxfPair(code, value) {
-  return `${code}\n${value}\n`;
+  return `${String(code).padStart(3, " ")}\n${value}\n`;
+}
+
+function dxfNumber(value) {
+  if (!Number.isFinite(value)) throw new RangeError("DXF coordinates must be finite numbers.");
+  return String(Number(value.toFixed(8)));
 }
 
 export function createDxf(entities, imageHeight, pixelsPerUnit = 1, units = 4) {
@@ -200,20 +205,37 @@ export function createDxf(entities, imageHeight, pixelsPerUnit = 1, units = 4) {
   pair(0, "SECTION");
   pair(2, "HEADER");
   pair(9, "$ACADVER");
-  pair(1, "AC1015");
-  pair(9, "$INSUNITS");
-  pair(70, Number(units));
+  pair(1, "AC1009");
+  pair(9, "$DWGCODEPAGE");
+  pair(3, "ANSI_1252");
+  pair(9, "$MEASUREMENT");
+  pair(70, Number(units) === 1 ? 0 : 1);
+  pair(9, "$LUNITS");
+  pair(70, 2);
+  pair(9, "$LUPREC");
+  pair(70, 4);
+  pair(9, "$CLAYER");
+  pair(8, "0");
   pair(0, "ENDSEC");
 
   pair(0, "SECTION");
   pair(2, "TABLES");
   pair(0, "TABLE");
+  pair(2, "LTYPE");
+  pair(70, 1);
+  pair(0, "LTYPE");
+  pair(2, "CONTINUOUS");
+  pair(70, 0);
+  pair(3, "Solid line");
+  pair(72, 65);
+  pair(73, 0);
+  pair(40, "0.0");
+  pair(0, "ENDTAB");
+  pair(0, "TABLE");
   pair(2, "LAYER");
   pair(70, layers.length);
   for (const layer of layers) {
     pair(0, "LAYER");
-    pair(100, "AcDbSymbolTableRecord");
-    pair(100, "AcDbLayerTableRecord");
     pair(2, layer);
     pair(70, 0);
     pair(62, colors[layer] ?? 7);
@@ -223,6 +245,30 @@ export function createDxf(entities, imageHeight, pixelsPerUnit = 1, units = 4) {
   pair(0, "ENDSEC");
 
   const coordinate = ([x, y]) => [x / pixelsPerUnit, (imageHeight - y) / pixelsPerUnit];
+  const writePoint = (point) => {
+    const [x, y] = coordinate(point);
+    pair(10, dxfNumber(x));
+    pair(20, dxfNumber(y));
+    pair(30, "0.0");
+  };
+
+  pair(0, "SECTION");
+  pair(2, "BLOCKS");
+  for (const name of ["$Model_Space", "$Paper_Space"]) {
+    pair(0, "BLOCK");
+    pair(8, "0");
+    pair(2, name);
+    pair(70, 0);
+    pair(10, "0.0");
+    pair(20, "0.0");
+    pair(30, "0.0");
+    pair(3, name);
+    pair(1, "");
+    pair(0, "ENDBLK");
+    pair(8, "0");
+  }
+  pair(0, "ENDSEC");
+
   pair(0, "SECTION");
   pair(2, "ENTITIES");
   for (const entity of entities) {
@@ -232,31 +278,36 @@ export function createDxf(entities, imageHeight, pixelsPerUnit = 1, units = 4) {
       const [endX, endY] = coordinate(entity.points[1]);
       pair(0, "LINE");
       pair(8, layer);
-      pair(10, startX);
-      pair(20, startY);
-      pair(30, 0);
-      pair(11, endX);
-      pair(21, endY);
-      pair(31, 0);
+      pair(10, dxfNumber(startX));
+      pair(20, dxfNumber(startY));
+      pair(30, "0.0");
+      pair(11, dxfNumber(endX));
+      pair(21, dxfNumber(endY));
+      pair(31, "0.0");
     } else if (entity.type === "circle" && entity.points.length >= 2) {
       const [centerX, centerY] = coordinate(entity.points[0]);
       const [edgeX, edgeY] = coordinate(entity.points[1]);
       pair(0, "CIRCLE");
       pair(8, layer);
-      pair(10, centerX);
-      pair(20, centerY);
-      pair(30, 0);
-      pair(40, Math.hypot(edgeX - centerX, edgeY - centerY));
+      pair(10, dxfNumber(centerX));
+      pair(20, dxfNumber(centerY));
+      pair(30, "0.0");
+      pair(40, dxfNumber(Math.hypot(edgeX - centerX, edgeY - centerY)));
     } else if ((entity.type === "polyline" || entity.type === "rectangle") && entity.points.length >= 2) {
-      pair(0, "LWPOLYLINE");
+      pair(0, "POLYLINE");
       pair(8, layer);
-      pair(90, entity.points.length);
+      pair(66, 1);
       pair(70, entity.closed || entity.type === "rectangle" ? 1 : 0);
+      pair(10, "0.0");
+      pair(20, "0.0");
+      pair(30, "0.0");
       for (const point of entity.points) {
-        const [x, y] = coordinate(point);
-        pair(10, x);
-        pair(20, y);
+        pair(0, "VERTEX");
+        pair(8, layer);
+        writePoint(point);
       }
+      pair(0, "SEQEND");
+      pair(8, layer);
     }
   }
   pair(0, "ENDSEC");

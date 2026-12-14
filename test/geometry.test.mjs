@@ -35,15 +35,30 @@ test("createDxf exports calibrated CAD coordinates and layers", () => {
   const dxf = createDxf([
     { type: "line", points: [[10, 20], [30, 40]], layer: "KONSTRUKCJA" },
   ], 100, 10, 4);
-  assert.match(dxf, /\$INSUNITS\n70\n4\n/);
-  assert.match(dxf, /2\nKONSTRUKCJA\n/);
-  assert.match(dxf, /10\n1\n20\n8\n30\n0\n11\n3\n21\n6\n/);
-  assert.match(dxf, /0\nEOF\n$/);
+  assert.match(dxf, /\$ACADVER\n\s+1\nAC1009\n/);
+  assert.match(dxf, /\$MEASUREMENT\n\s+70\n1\n/);
+  assert.match(dxf, /\s+2\nKONSTRUKCJA\n/);
+  assert.match(dxf, /\s+10\n1\n\s+20\n8\n\s+30\n0\.0\n\s+11\n3\n\s+21\n6\n/);
+  assert.match(dxf, /\s+2\nBLOCKS\n/);
+  assert.match(dxf, /\s+2\nENTITIES\n/);
+  assert.match(dxf, /\s+0\nEOF\n$/);
 });
 
 test("createDxf supports unitless pixel coordinates", () => {
   const dxf = createDxf([{ type: "line", points: [[0, 0], [10, 0]] }], 100, 1, 0);
-  assert.match(dxf, /\$INSUNITS\n70\n0\n/);
+  assert.match(dxf, /\$ACADVER\n\s+1\nAC1009\n/);
+});
+
+test("createDxf writes R12-compatible polylines and circles", () => {
+  const dxf = createDxf([
+    { type: "polyline", points: [[1, 2], [3, 4], [5, 6]], closed: true, layer: "RECZNE" },
+    { type: "circle", points: [[10, 20], [13, 24]], layer: "KAMERY" },
+  ], 100, 1, 4);
+  assert.match(dxf, /\s+0\nPOLYLINE\n\s+8\nRECZNE\n\s+66\n1\n\s+70\n1\n/);
+  assert.equal((dxf.match(/\s+0\nVERTEX\n/g) ?? []).length, 3);
+  assert.match(dxf, /\s+0\nSEQEND\n\s+8\nRECZNE\n/);
+  assert.match(dxf, /\s+0\nCIRCLE\n\s+8\nKAMERY\n/);
+  assert.doesNotMatch(dxf, /LWPOLYLINE|AC1015/);
 });
 
 test("scale conversion preserves physical dimensions when CAD units change", () => {
