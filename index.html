@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111827" />
+    <link rel="icon" href="data:," />
+    <title>JPG do CAD</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="JPG do CAD">
+        <span class="brand-mark">J</span>
+        <span>jpg<span class="brand-accent">cad</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span id="fileStatus" class="file-status">Nie wybrano rysunku</span>
+        <button id="exportButton" class="button button-primary" disabled>Eksportuj DXF</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" aria-label="Narzędzia i ustawienia">
+        <section class="panel">
+          <div class="panel-heading">
+            <span class="step">01</span>
+            <div>
+              <h1>Wczytaj rysunek</h1>
+              <p>Plik pozostaje na Twoim urządzeniu</p>
+            </div>
+          </div>
+          <label id="dropZone" class="drop-zone" for="imageInput">
+            <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" />
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <strong>Wybierz JPG lub przeciągnij tutaj</strong>
+            <span>JPG, PNG lub WebP · maks. 25 MB</span>
+          </label>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <span class="step">02</span>
+            <div>
+              <h2>Wektoryzacja</h2>
+              <p>Automatycznie odtwórz linie rysunku</p>
+            </div>
+          </div>
+          <label class="field-label" for="threshold">Próg wykrywania <span id="thresholdValue">165</span></label>
+          <input id="threshold" class="range" type="range" min="40" max="245" value="165" />
+          <div class="range-hints"><span>Mniej linii</span><span>Więcej linii</span></div>
+          <label class="field-label" for="minLength">Usuń krótkie fragmenty (px)</label>
+          <input id="minLength" class="text-input" type="number" min="0" max="100" step="1" value="8" />
+          <button id="vectorizeButton" class="button button-secondary full-width" disabled>Wektoryzuj obraz</button>
+          <p class="hint">Wynik jest przybliżony. Próg i minimalną długość można dopasować do skanu.</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <span class="step">03</span>
+            <div>
+              <h2>Odrysuj i popraw</h2>
+              <p>Wektoryzacja nie musi być idealna</p>
+            </div>
+          </div>
+          <div class="tool-grid" role="group" aria-label="Narzędzia rysowania">
+            <button class="tool-button active" data-tool="pan" title="Przesuwanie (spacja + przeciągnij)">Przesuń</button>
+            <button class="tool-button" data-tool="select" title="Zaznacz element, Delete usuwa">Zaznacz</button>
+            <button class="tool-button" data-tool="line" title="Narysuj odcinek">Odcinek</button>
+            <button class="tool-button" data-tool="polyline" title="Klikaj kolejne punkty, Enter kończy">Polilinia</button>
+            <button class="tool-button" data-tool="rectangle" title="Narysuj prostokąt">Prostokąt</button>
+            <button class="tool-button" data-tool="circle" title="Narysuj okrąg">Okrąg</button>
+            <button class="tool-button tool-wide" data-tool="calibrate" title="Wskaż dwa punkty o znanej odległości">Ustaw skalę</button>
+          </div>
+          <label class="field-label" for="layerSelect">Warstwa nowych elementów</label>
+          <select id="layerSelect" class="text-input">
+            <option value="RECZNE">Ręczne odrysowanie</option>
+            <option value="KONSTRUKCJA">Konstrukcja</option>
+            <option value="URZADZENIA">Urządzenia</option>
+            <option value="KAMERY">Kamery</option>
+            <option value="TERMOWIZJA">Pola termowizyjne</option>
+          </select>
+          <div class="button-row">
+            <button id="undoButton" class="button button-quiet" disabled>Cofnij</button>
+            <button id="deleteButton" class="button button-quiet" disabled>Usuń zaznaczone</button>
+          </div>
+          <p id="toolHint" class="hint">Kółko myszy: zoom · spacja + przeciągnięcie: przesuwanie</p>
+        </section>
+
+        <section class="panel calibration-panel">
+          <div class="panel-heading">
+            <span class="step">04</span>
+            <div>
+              <h2>Skala i eksport</h2>
+              <p>Kalibracja poprawia wymiary w CAD</p>
+            </div>
+          </div>
+          <label class="field-label" for="referenceLength">Znana odległość</label>
+          <div class="input-combo">
+            <input id="referenceLength" class="text-input" type="number" min="0.001" step="any" value="1000" />
+            <select id="unitSelect" aria-label="Jednostka">
+              <option value="4">mm</option>
+              <option value="5">cm</option>
+              <option value="6">m</option>
+              <option value="1">cale</option>
+            </select>
+          </div>
+          <p id="scaleStatus" class="scale-status">Skala nieustawiona · eksport w pikselach</p>
+          <div class="export-note">DXF zawiera wektory na warstwach. Oryginalny JPG nie jest osadzany w pliku.</div>
+        </section>
+      </aside>
+
+      <section class="drawing-area" aria-label="Podgląd rysunku">
+        <div class="canvas-toolbar">
+          <div class="canvas-title">
+            <span class="live-dot"></span>
+            <span id="canvasStatus">Oczekiwanie na rysunek</span>
+          </div>
+          <div class="view-actions">
+            <button id="fitButton" class="icon-button" title="Dopasuj do widoku" aria-label="Dopasuj do widoku">Dopasuj</button>
+            <span id="zoomValue" class="zoom-value">100%</span>
+          </div>
+        </div>
+        <div id="canvasWrap" class="canvas-wrap">
+          <canvas id="drawingCanvas" aria-label="Obszar podglądu i rysowania"></canvas>
+          <div id="emptyState" class="empty-state">
+            <div class="empty-illustration" aria-hidden="true">
+              <span class="sheet sheet-back"></span>
+              <span class="sheet sheet-front">
+                <i></i><i></i><i></i><b></b>
+              </span>
+              <span class="crosshair">+</span>
+            </div>
+            <h2>Przygotuj skan do odrysowania</h2>
+            <p>Wczytaj obraz, automatycznie wykryj linie i popraw wynik narzędziami CAD.</p>
+            <button id="emptyUploadButton" class="button button-primary">Wybierz rysunek</button>
+          </div>
+        </div>
+        <footer class="canvas-footer">
+          <span id="entityCount">0 elementów</span>
+          <span id="coordinates">X: — &nbsp; Y: —</span>
+          <span>Pliki są przetwarzane lokalnie w przeglądarce</span>
+        </footer>
+      </section>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
